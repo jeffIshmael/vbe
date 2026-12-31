@@ -1,0 +1,9 @@
+node_modules
+dist
+cache
+.venv
+shots
+.env
+.env.local
+.vercel
+.data
