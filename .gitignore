@@ -8,3 +8,4 @@ shots
 .vercel
 .data
 __pycache__/
+.venv-modal/

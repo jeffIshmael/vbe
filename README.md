@@ -55,11 +55,11 @@ Code written by the AI is kept apart. On Modal it runs in a container with no in
 
 ### Switch it on
 
-You need Python 3.10 or newer.
+You need Python 3.11 or newer.
 
 1. Copy `.env.example` to `.env` and fill in `OPENROUTER_API_KEY`, `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
-2. Run `npm install` and `python3 -m pip install modal`.
-3. Run `npm run builder:deploy`. It puts the builder on your Modal account and writes `BUILDER_URL` and `BUILDER_KEY` into `.env`.
+2. Run `npm install`.
+3. Run `npm run builder:deploy`. The first time, it installs Modal's tool in `.venv-modal/` inside this folder. It puts the builder on your Modal account and writes `BUILDER_URL` and `BUILDER_KEY` into `.env`.
 4. Add `OPENROUTER_API_KEY`, `BUILDER_URL` and `BUILDER_KEY` to Vercel and redeploy. The Modal tokens stay on your computer.
 
 Run step 3 again after changing anything in `builder/`, `godot/`, `shared/` or the keys.
