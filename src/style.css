@@ -40,4 +40,5 @@ main #goal2{font-weight:700}main #proof{font-size:15px;color:#e2cfc9}
 #test #spent{display:block;color:#e2cfc9}#spent:empty{display:none}
 /* Godot draws its own controls and messages */
 .godot #hud{display:none!important}.godot[data-mode=play] #credit{display:none}#view:focus-visible{outline:0}@media(max-width:699px){.godot[data-mode=play] #mute{top:calc(212px + var(--t))}}@media(max-width:699px) and (orientation:landscape){.godot[data-mode=play] #mute{top:calc(120px + var(--t))}}
+#stage{position:fixed;inset:0;width:100%;height:100%;border:0;background:#1c0f1f}#help{margin:0 0 16px;padding:0;list-style:none;max-width:56ch}#help:empty{display:none}#help li+li{margin-top:4px}
 #made{display:block;margin-top:14px;font-size:14px;color:#f0e2d8}

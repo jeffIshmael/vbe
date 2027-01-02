@@ -133,6 +133,18 @@ func _draw() -> void:
 	var big := 26 if touch else 42
 	var kw := _say(_text, d.end - Vector2(12, 15), "km/h", 15, SOFT, HORIZONTAL_ALIGNMENT_RIGHT)
 	_say(_title, d.end - Vector2(kw + 18, 14), kmh, big, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+	# labels from the game's own rules
+	var by := 236.0 if small else 168.0 if touch else 92.0
+	var bx := 12.0 if touch else 14.0
+	if not touch: by = 14
+	for k: String in job.badges:
+		var v := str(job.badges[k])
+		var kw2 := _text.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var vw := _text.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		_panel(Rect2(bx, by, kw2 + vw + 32, 32))
+		_say(_text, Vector2(bx + 12, by + 21), k, 14, SOFT)
+		_say(_text, Vector2(bx + 20 + kw2, by + 22), v, 16, accent)
+		by += 38
 	# message
 	if _note_left > 0:
 		var t := _fit(_note.text, 18, _w - 60)

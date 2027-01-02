@@ -16,6 +16,9 @@ create table if not exists orders (ref text primary key, user_id text not null r
 create table if not exists hits (key text not null, at timestamptz not null default now());
 create index if not exists hits_key on hits (key, at);
 alter table games add column if not exists credits int not null default 0;
+alter table games add column if not exists steps jsonb not null default '[]';
+alter table games add column if not exists prior numeric not null default 0;
+alter table games add column if not exists why text not null default '';
 alter table users add column if not exists unbilled numeric not null default 0;
 `;
 const url = () => process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();

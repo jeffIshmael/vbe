@@ -16,6 +16,7 @@ async function find(): Promise<{ spec: GameSpec; entry: Entry; gid?: string }> {
   if (gid) { const r = await ask<{ game: Card & { mine: boolean }; spec: GameSpec }>("games?id=" + encodeURIComponent(gid)); spec = r.spec; entry = r.game; } else
   if (location.hash.length > 1) spec = await unpack(location.hash.slice(1)).catch(() => { throw new Error(lost); }) as GameSpec;
   else { const id = (q.get("game") ?? "night-taxi-tokyo").replace(/[^a-z0-9-]/g, ""), r = await fetch(`${import.meta.env.BASE_URL}specs/${id}.json`); if (!r.ok || !/json/.test(r.headers.get("content-type") ?? "")) throw new Error("We could not find this game. Check the link, then reload."); spec = await r.json(); }
+  if (!gid) delete spec.code; // scripts only come from games the site has tested
   const bad = validateSpec(spec); if (bad.length) { console.error(bad); throw new Error(lost); } return { spec, entry, gid };
 }
 let found: ReturnType<typeof find> | null = null, shown = false;
@@ -27,6 +28,7 @@ export async function openGame() {
   document.documentElement.style.setProperty("--cab", `hsl(${h * 60} ${s * 100}% ${Math.max(60, l * 100)}%)`); return g;
 }
 export function goalText(spec: GameSpec) {
+  $("help").replaceChildren(...(spec.help ?? []).map(t => Object.assign(document.createElement("li"), { textContent: t })));
   const m = spec.mission; $("goal2").textContent = ({ taxi: () => `Earn ${m.currency}${m.target!.toLocaleString("en")} before the clock runs out`, delivery: () => `Earn ${m.currency}${m.target!.toLocaleString("en")} delivering ${m.cargo}`, race: () => m.rivals ? `Beat ${plural(m.rivals, "rival")} through ${m.places.length} checkpoints` : `Pass ${m.places.length} checkpoints in time`, escape: () => `Reach ${m.places.length} hideouts without being caught` })[m.type]() + `. Time: ${mmss(m.timeLimitSec)}.`; $("go").textContent = { taxi: "Start the meter", delivery: "Start delivering", race: "Start the race", escape: "Start the getaway" }[m.type];
 }
 export function siteButtons(spec: GameSpec, entry: Entry, touch: () => boolean) {

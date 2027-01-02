@@ -29,6 +29,9 @@ var sounds: Array[String] = []
 var crashes := 0
 var top := 0.0
 var metres := 0.0
+var mods: Array[Rules] = [] ## What the AI team added.
+var badges := {} ## Small labels those scripts show.
+var marks: Array[Dictionary] = [] ## When each drop-off happened, for setting a fair clock.
 var _replan := 0.0
 var _cool := 0.0
 var _lost := 0.0
@@ -190,6 +193,7 @@ func step(dt: float, input: Car.Controls) -> void:
 		_cool = .6
 		crashes += 1
 		sounds.append("crash" if crash > 9 else "bump")
+		for r in mods: r.crashed(crash > 9)
 	# a long way off the streets means water, rail yards or the edge of the map
 	_lost = _lost + dt if _off > 45 or Vector2(c.x, c.z).distance_to(city.centre) > City.RADIUS - 60 else 0.0
 	if _lost > 1.2:
@@ -209,6 +213,7 @@ func step(dt: float, input: Car.Controls) -> void:
 		hold += dt
 		if hold > .55: _arrive()
 	else: hold = maxf(0, hold - dt * 2)
+	for r in mods: r.tick(dt)
 	if over: return
 	if money >= m.target: _end(true)
 	elif left <= 0:
@@ -233,14 +238,22 @@ func _arrive() -> void:
 		_next()
 		sounds.append("door")
 		_say("info", "“%s, please.”" % target if m.type == "taxi" else "Take %s to %s." % [m.cargo, target])
+		for r in mods: r.picked_up(target)
 		return
+	for r in mods: fare = clampi(r.pay(fare), 0, 100000000)
 	money += fare
 	done += 1
+	marks.append({"t": time, "money": money})
 	left += m.bonusSec
 	sounds.append("cash")
 	_say("good", "%s: %s%s" % ["Fare paid" if m.type == "taxi" else "Delivered", cash(fare), ", plus %d seconds" % m.bonusSec if m.bonusSec else ""])
 	phase = PICKUP
+	for r in mods: r.delivered(fare)
+	if over: return
 	if money < m.target: _next()
+
+func finish(won: bool) -> void:
+	if not over: _end(won)
 
 func _end(won: bool) -> void:
 	phase = WON if won else LOST

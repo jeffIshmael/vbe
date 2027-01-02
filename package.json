@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:godot": "node tools/build-godot.mjs",
+    "builder": "node --env-file=.env tools/builder.mjs",
+    "builder:deploy": "node tools/deploy-builder.mjs",
     "playtest": "node tools/playtest.mjs",
     "check:server": "node tools/check-server.mjs"
   },

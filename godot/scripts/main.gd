@@ -33,9 +33,11 @@ var _slow := 0
 var _spent := 0.0
 var _fps := 60.0
 var _phone := false
+var _made := Node3D.new() ## Things added by the AI team.
 
 func _ready() -> void:
 	add_child(source)
+	add_child(_made)
 	spec = source.spec()
 	if spec.is_empty():
 		source.tell("error", {"why": "We could not read this game."})
@@ -162,6 +164,7 @@ func _reset() -> void:
 	job = Job.new(spec, city, traffic, _seed)
 	driver = Driver.new()
 	traffic.reset(job.car)
+	Rules.start(spec, job, _made, vehicle, _seed)
 	_behind = job.car.yaw
 	_prev = Vector3(job.car.x, job.car.z, job.car.yaw)
 	hud.job = job
@@ -173,6 +176,7 @@ func _process(dt: float) -> void:
 	if mode == "load":
 		_load()
 		return
+	if mode == "photo": return
 	var c := job.car
 	city.roads.focus = Vector2(c.x, c.z)
 	city.stream(c.x, c.z)
@@ -212,6 +216,10 @@ func _load() -> void:
 	source.tell("progress", {"part": clampf((1 - float(missing) / _need) * .8 + (.2 if todo == 0 else 0.0), 0, 1)})
 	if missing > 0 or todo > 200 or not city.roads.ready: return
 	_reset()
+	if source.args.has("photo"):
+		mode = "photo"
+		_photo()
+		return
 	mode = "start"
 	if source.args.has("bot"): _told("bot")
 	source.tell("ready")
@@ -306,7 +314,7 @@ func _tune(_dt: float) -> void:
 		v.scaling_3d_scale = maxf(least, v.scaling_3d_scale * .82)
 	source.tell("fps", {"fps": _fps, "scale": v.scaling_3d_scale, "draws": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "triangles": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)})
 
-## The automatic test drive: can this game be won, and how long does it take?
+## The automatic test drive: can this game be won, and how long does it take? With --free the clock does not matter.
 func _test() -> void:
 	look = Look.make(spec.time, spec.weather)
 	add_child(city)
@@ -314,25 +322,84 @@ func _test() -> void:
 	city.setup(spec, look, source)
 	add_child(traffic)
 	traffic.setup(city, roundi(spec.traffic.density * 55))
+	add_child(vehicle)
 	var at := city.to_world(spec.start.lat, spec.start.lon)
 	city.roads.focus = at
 	while city.stream(at.x, at.y) > 0: await get_tree().process_frame
-	var t0 := Time.get_ticks_msec()
 	city.roads.work(1e6)
-	var sorted := Time.get_ticks_msec() - t0
-	job = Job.new(spec, city, traffic, int(source.args.get("seed", "1")))
+	if source.args.has("free"): spec.mission.timeLimitSec = 900
+	var seed_value := int(source.args.get("seed", "1"))
+	job = Job.new(spec, city, traffic, seed_value)
 	traffic.reset(job.car)
-	t0 = Time.get_ticks_msec()
+	Rules.start(spec, job, _made, vehicle, seed_value)
+	var t0 := Time.get_ticks_msec()
 	var worst := 0
-	while not job.over and job.time < 900:
+	var things := 0
+	while not job.over and job.time < 780:
 		var s0 := Time.get_ticks_usec()
-		for i in 20: job.step(STEP, driver.drive(job, STEP))
+		for i in 20:
+			job.step(STEP, driver.drive(job, STEP))
+			job.sounds.clear()
 		worst = maxi(worst, Time.get_ticks_usec() - s0)
 		if source.args.has("log"): print("%.0fs %s %s %.0f m, %.1f km/h" % [job.time, job.target, "ok" if job.path and job.path.complete else "no route", job.to_go(), job.car.speed * 3.6])
+		for n in job.notes: print("note: ", n.text)
+		job.notes.clear()
+		things = maxi(things, _made.get_child_count())
 		city._build.clear()
-		city.roads.focus = Vector2(job.car.x, job.car.z)
-		while city.stream(job.car.x, job.car.z) > 0: await get_tree().process_frame
-		await get_tree().process_frame
+		await _keep_up()
 		city.roads.work(1e6)
-	source.tell("tested", {"won": job.phase == Job.WON, "seconds": roundi(job.time), "limit": spec.mission.timeLimitSec, "deliveries": job.done, "km": snappedf(job.metres / 1000, .1), "crashes": job.crashes, "streets_ms": sorted, "junctions": city.roads.pieces.values().reduce(func(n: int, p: Piece) -> int: return n + p.junctions.size() / 2, 0), "ms": Time.get_ticks_msec() - t0, "worst_third_of_a_second_ms": worst / 1000.0})
-	get_tree().quit(0 if job.phase == Job.WON else 1)
+	source.tell("tested", {"won": job.phase == Job.WON, "seconds": roundi(job.time), "money": job.money, "target": job.m.target, "marks": job.marks, "broken": Rules.broken, "things": things, "badges": job.badges, "km": snappedf(job.metres / 1000, .1), "crashes": job.crashes, "ms": Time.get_ticks_msec() - t0, "worst_third_of_a_second_ms": worst / 1000.0})
+	get_tree().quit()
+
+## Load whatever streets the vehicle has come near.
+func _keep_up() -> void:
+	city.roads.focus = Vector2(job.car.x, job.car.z)
+	while city.stream(job.car.x, job.car.z) > 0: await get_tree().process_frame
+	await get_tree().process_frame
+
+## Drive a while and photograph the vehicle from the front when the street looks good: --photo=cover.jpg
+func _photo() -> void:
+	hud.visible = false
+	var c := job.car
+	var best := -99.0
+	var shot: Image
+	for part in 60:
+		for i in 75:
+			job.step(STEP, driver.drive(job, STEP))
+			job.sounds.clear()
+		await _keep_up()
+		city.draw(1e6)
+		city.roads.work(1e6)
+		if job.over or (shot and part > 24): break
+		if c.speed < 4: continue
+		var f := 3.9 if vehicle.bike else 6.4
+		var right := Vector2(-c.fz, c.fx)
+		for side: float in [1.0, -1.0]:
+			var eye := Vector2(c.x + c.fx * f, c.z + c.fz * f) + right * side * f * .42
+			var score := 3.0
+			for k in 9:
+				var q := eye.lerp(Vector2(c.x, c.z), k / 9.0)
+				if city.wall(q.x, q.y, .7).z > 0: score = -99
+			for n in traffic.cars:
+				if n.on and Vector2(n.x, n.z).distance_to(eye) < 5: score = -99
+			for back in range(4, 60, 7):
+				var q := Vector2(c.x - c.fx * back, c.z - c.fz * back)
+				if city.wall(q.x, q.y, 2).z > 0: score -= .6
+				for w: float in [-20, -14, -9, 9, 14, 20]:
+					if city.wall(q.x + right.x * w, q.y + right.y * w, 3).z > 0: score += 1 / (1 + back / 40.0)
+			if score <= best + .3: continue
+			best = score
+			_view(.001, c.x, c.z, c.yaw)
+			_beam.visible = false
+			_crate.visible = false
+			_line.clear_surfaces()
+			cam.fov = 48
+			cam.position = Vector3(eye.x, 1.05 if vehicle.bike else .95, eye.y)
+			cam.look_at(Vector3(c.x - right.x * side * .7, 1.4, c.z - right.y * side * .7))
+			_sky.position = cam.position
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			shot = get_viewport().get_texture().get_image()
+	if shot: shot.save_jpg(source.args.photo, .82)
+	source.tell("photo", {"taken": shot != null})
+	get_tree().quit()

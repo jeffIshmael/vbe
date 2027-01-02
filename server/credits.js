@@ -1,12 +1,12 @@
 // Everyone starts with no credits and buys what they need; there is no subscription. meter.js decides how many a game takes.
 import { createHmac } from "node:crypto";
 import { allow, live, sql } from "./db.js";
-import { aiOn } from "./ai.js"; import { most } from "./meter.js";
+import { aiOn } from "./ai.js"; import { most } from "./meter.js"; import { teamOn } from "./build.js";
 import { admin, body, guard, must, newId, origin, same, stop } from "./web.js";
 
 const env = k => process.env[k]?.trim(), key = () => env("PAYSTACK_SECRET_KEY") ? "paystack" : env("STRIPE_SECRET_KEY") ? "stripe" : "";
 /** The price of one credit, such as CREDIT_PRICE=5 with CREDIT_CURRENCY=KES. Nothing is on sale until a price, a payment key and the AI key are all set. */
-export function buying() { const price = Number(env("CREDIT_PRICE")) || 0, currency = (env("CREDIT_CURRENCY") || "USD").toUpperCase(), min = Math.max(1, Math.floor(Number(env("MIN_CREDITS")) || most())); return { price, currency, min, max: Math.max(5000, min), hold: most(), open: !!key() && price > 0 && aiOn() }; }
+export function buying() { const price = Number(env("CREDIT_PRICE")) || 0, currency = (env("CREDIT_CURRENCY") || "USD").toUpperCase(), min = Math.max(1, Math.floor(Number(env("MIN_CREDITS")) || most(teamOn()))); return { price, currency, min, max: Math.max(5000, min), hold: most(teamOn()), team: teamOn(), open: !!key() && price > 0 && aiOn() }; }
 
 async function call(path, data, form) {
   const pay = key(), base = pay === "paystack" ? env("PAYSTACK_BASE_URL") || "https://api.paystack.co" : env("STRIPE_BASE_URL") || "https://api.stripe.com";
@@ -26,7 +26,7 @@ async function settle(ref) {
 export const history = guard(async r => { const u = await must(r); return { credits: u.credits, rows: await sql("select delta, reason, created from ledger where user_id = $1 order by created desc limit 50", [u.id]) }; });
 export const credits = guard(async r => {
   const b = await body(r, 2000), u = await must(r);
-  if (b.do === "test") { if (live() && !admin(u)) stop("Only the site's owner can do that.", 403); await sql("with l as (insert into ledger (ref, user_id, delta, reason) values ($1, $2, 100, 'Test credits') returning user_id) update users set credits = credits + 100 from l where users.id = l.user_id", ["test:" + newId(), u.id]); return { credits: u.credits + 100 }; }
+  if (b.do === "test") { if (live() && !admin(u)) stop("Only the site's owner can do that.", 403); const n = Math.max(100, most(teamOn())); await sql("with l as (insert into ledger (ref, user_id, delta, reason) values ($1, $2, $3::int, 'Test credits') returning user_id) update users set credits = credits + $3::int from l where users.id = l.user_id", ["test:" + newId(), u.id, n]); return { credits: u.credits + n }; }
   if (b.do === "check") { const o = await settle(String(b.ref ?? "").slice(0, 60)); if (!o || o.user_id !== u.id) stop("We could not find that payment.", 404); return { paid: o.paid, credits: (await must(r)).credits, bought: o.credits }; }
   const s = buying(), n = Math.floor(Number(b.credits)); if (!s.open) stop("Credits are not on sale yet.", 503); if (!(n >= s.min && n <= s.max)) stop(`Choose from ${s.min} to ${s.max} credits.`); if (!await allow("buy:" + u.id, 20, 60)) stop("Too many payment attempts. Wait an hour and try again.", 429);
   const ref = "nd" + newId() + newId(), amount = Math.round(n * s.price * 100), pay = key(), back = `${origin(r)}/credits?paid=${ref}`; await sql("insert into orders (ref, user_id, credits, amount, currency, provider) values ($1, $2, $3, $4, $5, $6)", [ref, u.id, n, amount, s.currency, pay]);

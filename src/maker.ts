@@ -7,7 +7,7 @@ import { oops } from "./shelf";
 
 type City = CityAt & { cc: string };
 type Kind = "taxi" | "delivery" | "race" | "escape";
-interface Brief { supported: boolean; reason: string; closest: string; type: Kind; cities: City[]; used: number }
+interface Brief { supported: boolean; reason: string; closest: string; type: Kind; cities: City[]; used: number; hold: number }
 const NAMES: Record<Kind, string> = { delivery: "Delivery game", taxi: "Taxi game", race: "Street race", escape: "Police getaway" };
 let majors: City[] | null = null, worker: Worker | null = null, count = 0; const waiting = new Map<string, { ok: (s: Scout) => void; no: (e: Error) => void }>();
 function scout(c: City) {
@@ -33,7 +33,7 @@ export function promptBox(submit: (text: string, fail: (m: string) => void) => v
 }
 
 /** Takes a prompt through the steps to a finished design: check the idea, confirm the city, design it and measure the credits. */
-export function maker(o: { hold: number; needCredit: () => void; signin: () => void; spent: (left: number) => void; step?: (busy: boolean) => void }) {
+export function maker(o: { hold: number; needCredit: () => void; signin: () => void; spent: (left: number) => void; step?: (busy: boolean) => void; team: (id: string) => void }) {
   const root = h("div", { class: "maker" }); let brief: Brief | null = null, prompt = "", job: Promise<Scout> | null = null, city: City | null = null, listed = true;
   const handle = (e: unknown, fail: (m: string) => void) => { if (e instanceof ApiError && e.status === 401) o.signin(); else if (e instanceof ApiError && e.need === "credits") { ask(); o.needCredit(); } else fail(oops(e)); };
   const ask = () => { job = null; o.step?.(false); const p = promptBox(start); root.replaceChildren(p.form, p.err, p.ideas); return p; };
@@ -60,13 +60,13 @@ export function maker(o: { hold: number; needCredit: () => void; signin: () => v
     let wait = 0; input.oninput = () => { clearTimeout(wait); const q = input.value.trim(); wait = window.setTimeout(async () => { if (q.length < 2) { hits.replaceChildren(); return; } try { const { cities } = await api<{ cities: City[]; used: number }>("cities?q=" + encodeURIComponent(q)); if (input.value.trim() !== q) return; hits.replaceChildren(...cities.map(c => h("button", { type: "button", onclick: () => choose(c) }, h("b", null, c.name), " " + c.country))); if (!cities.length) hits.textContent = "No city by that name. Check the spelling."; } catch (e) { fail(oops(e)); } }, 180); };
     input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); hits.querySelector("button")?.click(); } };
     const open = h("input", { type: "checkbox", onchange: () => listed = open.checked }); open.checked = listed;
-    root.replaceChildren(h("section", { class: "card plan" }, h("p", { class: "quote" }, `“${prompt}”`), h("div", { class: "head" }, h("div", null, h("span", { class: "tag", "data-type": brief!.type }, NAMES[brief!.type]), name), change), search, ball.root, facts, others, h("label", { class: "check" }, open, h("span", null, h("b", null, "Show it in the community"), "Anyone can find, play and like it. Turn this off to keep it to people with the link.")), err, h("p", { class: "hint" }, `Credits are measured while your game is generated. It can take up to ${o.hold} and you only pay for what it uses.`), h("div", { class: "row" }, go, h("button", { class: "btn line", type: "button", onclick: ask }, "Change my idea"))));
+    root.replaceChildren(h("section", { class: "card plan" }, h("p", { class: "quote" }, `“${prompt}”`), h("div", { class: "head" }, h("div", null, h("span", { class: "tag", "data-type": brief!.type }, NAMES[brief!.type]), name), change), search, ball.root, facts, others, h("label", { class: "check" }, open, h("span", null, h("b", null, "Show it in the community"), "Anyone can find, play and like it. Turn this off to keep it to people with the link.")), err, h("p", { class: "hint" }, `Credits are measured while your game is generated. It can take up to ${brief!.hold ?? o.hold} and you only pay for what it uses.`), h("div", { class: "row" }, go, h("button", { class: "btn line", type: "button", onclick: ask }, "Change my idea"))));
     if (city && again) { const c = city; choose(c); fail(again); } else if (brief!.cities.length) choose(brief!.cities[0]); else find();
   }
   async function make() {
     if (!city || !brief || !job) return; const used = h("b", null, String(brief.used)); const c = city, steps = ["Picking real streets and stops", "Designing the game", "Opening the city for a test drive"].map(t => h("li", null, icon("check"), t)), at = (n: number) => steps.forEach((s, i) => s.dataset.state = i < n ? "done" : i === n ? "now" : "");
     root.replaceChildren(h("section", { class: "card making", "aria-live": "polite" }, h("h2", null, `Building ${c.name}`), h("ol", { class: "steps" }, ...steps), h("p", { class: "meter" }, used, "credits used so far"), h("p", null, "Next, a test driver plays your game and has to win it. If it cannot be won, you get every credit back."))); at(0);
-    try { const s = await job; at(1); const r = await api<{ id: string; credits: number; used: number }>("design", { prompt, type: brief.type, city: c, places: s.places, listed }); o.spent(r.credits); at(2); used.textContent = String(r.used); keep.set("prompt", ""); await new Promise(f => setTimeout(f, 900)); location.href = "/g/" + r.id; }
+    try { const s = await job; at(1); const r = await api<{ id: string; credits: number; used: number; team?: boolean }>("design", { prompt, type: brief.type, city: c, places: s.places, listed }); o.spent(r.credits); if (r.team) { keep.set("prompt", ""); o.team(r.id); return; } at(2); used.textContent = String(r.used); keep.set("prompt", ""); await new Promise(f => setTimeout(f, 900)); location.href = "/g/" + r.id; }
     catch (e) { if (e instanceof ApiError && (e.status === 401 || e.need)) handle(e, () => {}); else plan(oops(e)); }
   }
   ask(); return { root, run: () => root.querySelector<HTMLFormElement>(".prompt")?.requestSubmit() };
