@@ -15,7 +15,7 @@ async function enter(request, email, name) {
 }
 async function mail(to, code) {
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM")) { console.log(`\n  Sign-in code for ${to}: ${code}\n`); return; }
-  const r = await fetch((env("RESEND_BASE_URL") || "https://api.resend.com") + "/emails", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: env("EMAIL_FROM"), to: [to], subject: `${code} is your vbegame code`, text: `Your vbegame sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.` }) });
+  const r = await fetch((env("RESEND_BASE_URL") || "https://api.resend.com") + "/emails", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: env("EMAIL_FROM"), to: [to], subject: `${code} is your Neon District code`, text: `Your Neon District sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.` }) });
   if (!r.ok) { console.error("email failed:", r.status, (await r.text()).slice(0, 300)); stop("We could not send that email. Check the address and try again.", 502); }
 }
 

@@ -15,7 +15,7 @@ const local = () => {
   return { name: "local-api", configureServer: use, configurePreviewServer: use };
 };
 export default defineConfig(({ mode }) => {
-  process.env.VBEGAME_LOCAL = "1";
+  process.env.LOCAL_SITE = "1";
   for (const [k, v] of Object.entries(loadEnv(mode, process.cwd(), ""))) if (v) process.env[k] ??= v;
   return { appType: "mpa", plugins: [local()], worker: { format: "es" }, build: { target: "es2022", chunkSizeWarningLimit: 900, rollupOptions: { input: { main: "index.html", play: "play.html" } } } };
 });

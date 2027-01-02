@@ -3,7 +3,7 @@ import { makeCity } from "./city";
 import { $ } from "./hud";
 import { ask, fail, goalText, openGame, siteButtons } from "./open";
 
-// Runs a game made with Godot inside the game page. The page hands the game its design and its city, piece by piece, through window.vbehost.
+// Runs a game made with Godot inside the game page. The page hands the game its design and its city, piece by piece, through window.neonhost.
 // The other half of this conversation is godot/scripts/source.gd.
 const HOME = "/godot/", ENGINE = HOME + "4.7.2/engine";
 interface Runner { startGame(): Promise<void>; requestQuit(): void }
@@ -34,7 +34,7 @@ export async function run() {
     piece(ix: number, iz: number) { workers[next++ % workers.length].postMessage({ id: ix + "_" + iz, x: c.x0 + ix, y: c.y0 + iz, unit: c.unit, tile: c.tile, packed: true }); },
     tell(what: string, json: string) { (on[what] as ((d: unknown) => void) | undefined)?.(JSON.parse(json)); }, order: (w: string) => order(w),
   };
-  (window as unknown as { vbehost: typeof host }).vbehost = host;
+  (window as unknown as { neonhost: typeof host }).neonhost = host;
 
   const play = () => { if (gid) ask("games", { do: "play", id: gid }).catch(() => {}); document.body.dataset.mode = "play"; (document.activeElement as HTMLElement | null)?.blur(); order("play"); $("view").focus(); };
   $("go").onclick = play; $("again").onclick = play; $("mute").onclick = () => { muted = !muted; order(muted ? "mute" : "sound"); $("mute").setAttribute("aria-pressed", String(muted)); $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").blur(); $("view").focus(); }; siteButtons(spec, entry, () => touch);

@@ -6,7 +6,7 @@ import { cover, oops, say, shelf } from "./shelf";
 const app = document.getElementById("app")!, DEMO = "/g/nairobi-pedal"; let user: User | null = null, site: Site = { ai: false, google: false, email: false, price: 0, currency: "USD", min: 1, max: 5000, hold: 20, open: false }, mine: Card[] | null = null;
 const go = (path: string, replace = false) => { history[replace ? "replaceState" : "pushState"](null, "", path); render(); scrollTo(0, 0); };
 const money = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency: site.currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n);
-const logo = () => h("a", { class: "logo", href: "/" }, "vbegame"), plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
+const logo = () => h("a", { class: "logo", href: "/" }, "Neon District"), plural = (n: number, w: string) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
 const signin = (next: string) => go("/signin?next=" + encodeURIComponent(next));
 
 // ---------- the front page ----------
@@ -27,7 +27,7 @@ function signinPage() {
   const busy = async (f: HTMLFormElement, w: () => Promise<void>) => { const b = f.querySelector<HTMLButtonElement>("button[type=submit]")!; b.disabled = true; fail(""); try { await w(); } catch (e) { fail(oops(e)); } finally { b.disabled = false; } };
   const first = (email = "") => {
     const input = h("input", { type: "email", name: "email", autocomplete: "email", required: true, placeholder: "you@example.com", value: email, id: "email" }), f = h("form", { novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); busy(f, async () => { const r = await api<{ terminal: boolean }>("auth", { do: "send", email: input.value }); second(input.value.trim(), r.terminal); }); } }, h("label", { for: "email" }, "Email address"), input, h("button", { class: "btn main", type: "submit" }, "Email me a code"));
-    box.replaceChildren(h("h1", { tabindex: -1 }, idea ? "Sign in to make your game" : "Sign in to vbegame"), h("p", null, off ? "Sign-in is not switched on yet. You can still play every game." : "New here? The same steps make your account."), err, h("button", { class: "btn google", type: "button", onclick: () => { if (site.google) location.href = "/api/google?next=" + encodeURIComponent(next); else fail("Google sign-in is not switched on yet." + (site.email ? " Use your email instead." : "")); } }, google(), "Continue with Google"), h("div", { class: "or" }, "or"), f);
+    box.replaceChildren(h("h1", { tabindex: -1 }, idea ? "Sign in to make your game" : "Sign in to Neon District"), h("p", null, off ? "Sign-in is not switched on yet. You can still play every game." : "New here? The same steps make your account."), err, h("button", { class: "btn google", type: "button", onclick: () => { if (site.google) location.href = "/api/google?next=" + encodeURIComponent(next); else fail("Google sign-in is not switched on yet." + (site.email ? " Use your email instead." : "")); } }, google(), "Continue with Google"), h("div", { class: "or" }, "or"), f);
   };
   const second = (email: string, terminal: boolean) => {
     const input = h("input", { id: "code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 7, required: true, placeholder: "123456", oninput: () => { if (input.value.replace(/\D/g, "").length === 6) f.requestSubmit(); } }), f = h("form", { novalidate: true, onsubmit: (e: Event) => { e.preventDefault(); busy(f, async () => { await api("auth", { do: "code", email, code: input.value }); await refresh(); go(next, true); }); } }, h("label", { for: "code" }, "6-digit code"), input, h("button", { class: "btn main", type: "submit" }, "Sign in"));
@@ -80,7 +80,7 @@ function creditsPage() {
 }
 
 // ---------- pages ----------
-const PAGES: Record<string, [string, () => Node, boolean?]> = { "/": ["vbegame: make a game in your city", landing], "/signin": ["Sign in", signinPage], "/home": ["New game", home, true], "/games": ["My games", gamesPage, true], "/explore": ["Explore games", explore], "/credits": ["Credits", creditsPage] };
+const PAGES: Record<string, [string, () => Node, boolean?]> = { "/": ["Neon District: make a game in your city", landing], "/signin": ["Sign in", signinPage], "/home": ["New game", home, true], "/games": ["My games", gamesPage, true], "/explore": ["Explore games", explore], "/credits": ["Credits", creditsPage] };
 function render() { const [title, page, inside] = PAGES[location.pathname] ?? PAGES["/"]; if (inside && !user) { signinTo(); return; } document.title = title; const el = page(); if (el.childNodes.length) app.replaceChildren(el); app.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); }
 const signinTo = () => go("/signin?next=" + location.pathname, true);
 async function refresh() { const r = await api<{ user: User | null; site: Site }>("me"); user = r.user; site = r.site; if (!user) mine = null; }

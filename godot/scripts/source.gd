@@ -14,7 +14,7 @@ func _init() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if OS.has_feature("web"):
-		host = JavaScriptBridge.get_interface("vbehost")
+		host = JavaScriptBridge.get_interface("neonhost")
 	if host:
 		var got := JavaScriptBridge.create_callback(func(a: Array) -> void: piece.emit(int(a[0]), int(a[1]), JavaScriptBridge.js_buffer_to_packed_byte_array(a[2]) if a[2] != null else PackedByteArray()))
 		var told := JavaScriptBridge.create_callback(func(a: Array) -> void: command.emit(str(a[0])))

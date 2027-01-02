@@ -19,7 +19,7 @@ alter table games add column if not exists credits int not null default 0;
 alter table users add column if not exists unbilled numeric not null default 0;
 `;
 const url = () => process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
-export const live = () => !!(process.env.VERCEL || (process.env.NODE_ENV === "production" && !process.env.VBEGAME_LOCAL));
+export const live = () => !!(process.env.VERCEL || (process.env.NODE_ENV === "production" && !process.env.LOCAL_SITE));
 export const dbOn = () => !!url() || !live();
 let ready;
 async function open() {

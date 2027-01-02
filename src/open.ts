@@ -31,7 +31,7 @@ export function goalText(spec: GameSpec) {
 }
 export function siteButtons(spec: GameSpec, entry: Entry, touch: () => boolean) {
   for (const b of document.querySelectorAll<HTMLButtonElement>(".copy")) b.onclick = async () => { const url = location.href.replace(/[?&](bot|stats|seed|ratio)[^&#]*/g, ""); try { if (touch() && navigator.share) await navigator.share({ title: spec.title, text: spec.tagline, url }); else { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; setTimeout(() => b.textContent = "Copy link", 2000); } } catch (e) { if ((e as Error).name !== "AbortError") prompt("Copy this link:", url); } };
-  if (!entry) return; const g = entry; $("by").textContent = g.starter ? "A vbegame starter" : g.mine ? `Made by you with ${g.used ?? 0} credits` : `Made by ${g.by}`;
+  if (!entry) return; const g = entry; $("by").textContent = g.starter ? "A Neon District starter" : g.mine ? `Made by you with ${g.used ?? 0} credits` : `Made by ${g.by}`;
   const draw = () => document.querySelectorAll(".like").forEach(x => { x.textContent = `${g.liked ? "Liked" : "Like"}${g.likes ? " · " + g.likes : ""}`; x.setAttribute("aria-pressed", String(g.liked)); });
   for (const b of document.querySelectorAll<HTMLButtonElement>(".like")) { b.hidden = false; draw(); b.onclick = async () => { try { const r = await ask<{ likes: number; liked: boolean }>("games", { do: "like", id: g.id, on: !g.liked }); Object.assign(g, r); draw(); } catch (e) { if (e instanceof ApiError && e.status === 401) location.href = "/signin?next=" + encodeURIComponent(location.pathname); else b.textContent = "Try again"; } }; }
 }

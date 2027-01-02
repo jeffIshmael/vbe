@@ -1,8 +1,8 @@
-; The vbegame base game. Every generated game starts from this project.
+; The Neon District base game. Every generated game starts from this project.
 config_version=5
 
 [application]
-config/name="vbegame"
+config/name="Neon District"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.1098, 0.0588, 0.1216, 1)

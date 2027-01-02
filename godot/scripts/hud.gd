@@ -1,12 +1,12 @@
 class_name Hud extends Control
-## Everything drawn over the game: the clock, money, next stop, map, speed, messages, touch controls and the vbegame mark.
+## Everything drawn over the game: the clock, money, next stop, map, speed, messages, touch controls and the Neon District mark.
 
 const INK := Color(.11, .059, .122, .82)
 const PAPER := Color(1, .957, .867)
 const SOFT := Color(.925, .863, .824)
 const GO := Color(.212, .878, .784)
 const HAIL := Color(1, .373, .635)
-const MARK := "Made with vbegame"
+const MARK := "Made with Neon District"
 
 var job: Job
 var accent := Color(.616, .722, 1)
@@ -159,7 +159,7 @@ func _shade(at: Vector2, text: String, px: int, align: int) -> void:
 	_say(_text, at + Vector2(0, 1), text, px, Color(0, 0, 0, .7), align)
 	_say(_text, at, text, px, Color(1, .98, .95, .92), align)
 
-## The vbegame mark. Every game made on the platform carries it.
+## The Neon District mark. Every game made on the platform carries it.
 func _mark(at: Vector2, align := HORIZONTAL_ALIGNMENT_RIGHT) -> void: _shade(at, MARK, 14, align)
 
 func _draw_map() -> void:

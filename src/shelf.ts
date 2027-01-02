@@ -15,7 +15,7 @@ export function like(g: Card, go: (path: string) => void) {
 }
 export function tile(g: Card, go: (path: string) => void) {
   return h("li", { class: "game" }, h("a", { href: "/g/" + g.id, "data-out": true, "aria-label": `Play ${g.title}, a ${g.type ? KIND[g.type].toLowerCase() : ""} game in ${g.city}` }, cover(g), h("span", { class: "press" }, icon("play", true), "Play")),
-    h("div", { class: "under" }, h("p", null, g.starter ? "A vbegame starter" : `By ${g.by}`, h("small", null, g.plays ? `${g.plays.toLocaleString("en")} ${g.plays === 1 ? "play" : "plays"}` : "No plays yet")), like(g, go)));
+    h("div", { class: "under" }, h("p", null, g.starter ? "A Neon District starter" : `By ${g.by}`, h("small", null, g.plays ? `${g.plays.toLocaleString("en")} ${g.plays === 1 ? "play" : "plays"}` : "No plays yet")), like(g, go)));
 }
 /** A shelf of community games, with sorting and, on the explore page, search and kinds. */
 export function shelf(go: (path: string) => void, full: boolean) {
