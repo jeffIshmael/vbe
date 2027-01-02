@@ -1,22 +1,18 @@
 import { api, ApiError } from "./api";
 import { makeCity, type CityAt } from "./city";
 import { h, icon, keep } from "./dom";
+import { globe } from "./globe";
 import type { Scout } from "./scout";
 import { oops } from "./shelf";
 
 type City = CityAt & { cc: string };
 type Kind = "taxi" | "delivery" | "race" | "escape";
 interface Brief { supported: boolean; reason: string; closest: string; type: Kind; cities: City[]; used: number }
-const NAMES: Record<Kind, string> = { delivery: "Delivery game", taxi: "Taxi game", race: "Street race", escape: "Police getaway" }, INK = ["#dde3f3", "#b9c6ec", "#86a4f7"];
-let worker: Worker | null = null, count = 0; const waiting = new Map<string, { ok: (s: Scout) => void; no: (e: Error) => void }>();
+const NAMES: Record<Kind, string> = { delivery: "Delivery game", taxi: "Taxi game", race: "Street race", escape: "Police getaway" };
+let majors: City[] | null = null, worker: Worker | null = null, count = 0; const waiting = new Map<string, { ok: (s: Scout) => void; no: (e: Error) => void }>();
 function scout(c: City) {
   if (!worker) { worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (e.data.data) w?.ok(e.data.data); else { console.error(e.data.error); w?.no(new Error("The map for this city did not load. Check your connection and try again.")); } }; }
   const id = String(++count); return new Promise<Scout>((ok, no) => { waiting.set(id, { ok, no }); worker!.postMessage({ id, scout: makeCity(c) }); });
-}
-function draw(cv: HTMLCanvasElement, s: Scout | null, c: City) {
-  const g = cv.getContext("2d")!, W = cv.width, H = cv.height; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); if (!s) return; const m = makeCity(c), k = W / 3600; g.translate(W / 2, H / 2); g.scale(k, k); g.translate(-m.cx, -m.cz); g.lineCap = g.lineJoin = "round";
-  for (const [lo, hi, w, col] of [[5, 8, 9, INK[0]], [3, 5, 15, INK[1]], [0, 3, 24, INK[2]]] as const) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (const r of s.roads) if (r.cls >= lo && r.cls < hi) { g.moveTo(r.p[0], r.p[1]); for (let i = 2; i < r.p.length; i += 2) g.lineTo(r.p[i], r.p[i + 1]); } g.stroke(); }
-  for (const p of s.places.slice(0, 14)) { const x = ((p.lon + 180) / 360 * 16384 - m.x0) * m.tile, z = ((1 - Math.asinh(Math.tan(p.lat * Math.PI / 180)) / Math.PI) / 2 * 16384 - m.y0) * m.tile; g.beginPath(); g.arc(x, z, 38, 0, 7); g.fillStyle = "#1c0f1f"; g.fill(); g.lineWidth = 14; g.strokeStyle = "#fff"; g.stroke(); }
 }
 /** Types example ideas into the empty box, one after another. */
 function tease(area: HTMLTextAreaElement) {
@@ -47,19 +43,24 @@ export function maker(o: { hold: number; needCredit: () => void; signin: () => v
     catch (e) { handle(e, fail); } finally { if (b?.isConnected) { b.disabled = false; b.textContent = "Make my game"; } }
   }
   function plan(again?: string) {
-    o.step?.(true); const name = h("h2"), facts = h("p", { class: "facts", "aria-live": "polite" }), err = h("p", { class: "err", role: "alert", hidden: true }), map = h("canvas", { width: 900, height: 420, "aria-hidden": true }), others = h("div", { class: "ideas" }), hits = h("div", { class: "hits" }), go = h("button", { class: "btn main", type: "button", disabled: true, onclick: () => make() }, "Generate game");
-    const input = h("input", { type: "search", placeholder: "Type a city", "aria-label": "Search for a city", autocomplete: "off" }), search = h("div", { class: "citysearch", hidden: true }, h("label", { class: "find" }, icon("search"), input), hits), body = h("div", null, map, facts, others), fail = (m: string) => { err.textContent = m; err.hidden = !m; };
-    const change = h("button", { class: "btn line", type: "button", onclick: () => find() }, "Change city");
-    const find = () => { job = null; city = null; name.textContent = "Which city?"; body.hidden = true; change.hidden = true; search.hidden = false; go.disabled = true; input.value = ""; hits.replaceChildren(); input.focus(); };
+    o.step?.(true); const name = h("h2"), facts = h("p", { class: "facts", "aria-live": "polite" }), err = h("p", { class: "err", role: "alert", hidden: true }), others = h("div", { class: "ideas" }), hits = h("div", { class: "hits" }), go = h("button", { class: "btn main", type: "button", disabled: true, onclick: () => make() }, "Generate game");
+    const input = h("input", { type: "search", placeholder: "Type a city or coordinates", "aria-label": "Search for a city or type coordinates", autocomplete: "off" }), search = h("div", { class: "citysearch", hidden: true }, h("label", { class: "find" }, icon("search"), input), hits), fail = (m: string) => { err.textContent = m; err.hidden = !m; };
+    let away: { lat: number; lon: number } | null = null; const here = h("button", { class: "btn main here", type: "button", hidden: true, onclick: () => away && point(away.lat, away.lon) }, icon("pin"), "Start the game here");
+    const ball = globe({ city: c => choose(c), point: (lat, lon) => point(lat, lon), moved: a => { away = a; here.hidden = !a; } }); ball.root.append(here); if (majors) ball.major(majors); else api<{ cities: City[] }>("cities?major=1").then(r => { majors = r.cities; ball.major(majors); if (!city) suggest(); }, () => {});
+    const change = h("button", { class: "btn line", type: "button", onclick: () => find() }, "Change place");
+    const suggest = () => others.replaceChildren(...(majors ?? []).slice(0, 6).map(x => h("button", { type: "button", onclick: () => choose(x) }, `${x.name}, ${x.country}`)));
+    const find = () => { job = null; city = null; name.textContent = "Where should it be?"; facts.textContent = "Turn the globe and pick a city, or search for one."; change.hidden = true; search.hidden = false; go.disabled = true; input.value = ""; hits.replaceChildren(); fail(""); ball.world(); suggest(); };
+    /** Any spot on the map: the nearest city gives it a name, and the game starts exactly there. */
+    const point = async (lat: number, lon: number) => { fail(""); here.hidden = true; try { const { cities } = await api<{ cities: City[] }>(`cities?near=${lat.toFixed(5)},${lon.toFixed(5)}`); if (cities[0]) choose(cities[0]); else fail("There is no city near that spot. Pick somewhere closer to one."); } catch (e) { fail(oops(e)); } };
     const choose = (c: City) => {
-      city = c; name.textContent = `${c.name}, ${c.country}`; body.hidden = change.hidden = false; search.hidden = true; go.disabled = true; facts.textContent = "Looking over the streets"; fail(""); draw(map, null, c); const mine = job = scout(c);
-      mine.then(s => { if (job !== mine) return; draw(map, s, c); if (s.places.length < 4 || s.km < 12) { facts.textContent = "There are too few streets here for a game. Choose a bigger city."; return; } facts.textContent = `Stops could include ${s.places.slice(0, 3).map(p => p.name).join(", ")}.`; go.disabled = false; }, e => { if (job === mine) { facts.textContent = ""; fail(oops(e)); } });
+      city = c; name.textContent = `${c.name}, ${c.country}`; change.hidden = false; search.hidden = true; go.disabled = true; facts.textContent = "Looking over the streets"; fail(""); ball.fly(c); const mine = job = scout(c);
+      mine.then(s => { if (job !== mine) return; ball.streets(s, c); if (s.places.length < 4 || s.km < 12) { facts.textContent = "There are too few streets here for a game. Move the map or choose a bigger city."; return; } facts.textContent = `Stops could include ${s.places.slice(0, 3).map(p => p.name).join(", ")}. Drag the map to start somewhere else.`; go.disabled = false; }, e => { if (job === mine) { facts.textContent = ""; fail(oops(e)); } });
       const rest = (brief?.cities ?? []).filter((x, i, a) => (x.name !== c.name || x.country !== c.country) && a.findIndex(q => q.name === x.name && q.country === x.country) === i).slice(0, 3); others.replaceChildren(...rest.map(x => h("button", { type: "button", onclick: () => choose(x) }, `${x.name}, ${x.country}`)));
     };
     let wait = 0; input.oninput = () => { clearTimeout(wait); const q = input.value.trim(); wait = window.setTimeout(async () => { if (q.length < 2) { hits.replaceChildren(); return; } try { const { cities } = await api<{ cities: City[]; used: number }>("cities?q=" + encodeURIComponent(q)); if (input.value.trim() !== q) return; hits.replaceChildren(...cities.map(c => h("button", { type: "button", onclick: () => choose(c) }, h("b", null, c.name), " " + c.country))); if (!cities.length) hits.textContent = "No city by that name. Check the spelling."; } catch (e) { fail(oops(e)); } }, 180); };
     input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); hits.querySelector("button")?.click(); } };
     const open = h("input", { type: "checkbox", onchange: () => listed = open.checked }); open.checked = listed;
-    root.replaceChildren(h("section", { class: "card plan" }, h("p", { class: "quote" }, `“${prompt}”`), h("div", { class: "head" }, h("div", null, h("span", { class: "tag", "data-type": brief!.type }, NAMES[brief!.type]), name), change), search, body, h("label", { class: "check" }, open, h("span", null, h("b", null, "Show it in the community"), "Anyone can find, play and like it. Turn this off to keep it to people with the link.")), err, h("p", { class: "hint" }, `Credits are measured while your game is generated. It can take up to ${o.hold} and you only pay for what it uses.`), h("div", { class: "row" }, go, h("button", { class: "btn line", type: "button", onclick: ask }, "Change my idea"))));
+    root.replaceChildren(h("section", { class: "card plan" }, h("p", { class: "quote" }, `“${prompt}”`), h("div", { class: "head" }, h("div", null, h("span", { class: "tag", "data-type": brief!.type }, NAMES[brief!.type]), name), change), search, ball.root, facts, others, h("label", { class: "check" }, open, h("span", null, h("b", null, "Show it in the community"), "Anyone can find, play and like it. Turn this off to keep it to people with the link.")), err, h("p", { class: "hint" }, `Credits are measured while your game is generated. It can take up to ${o.hold} and you only pay for what it uses.`), h("div", { class: "row" }, go, h("button", { class: "btn line", type: "button", onclick: ask }, "Change my idea"))));
     if (city && again) { const c = city; choose(c); fail(again); } else if (brief!.cities.length) choose(brief!.cities[0]); else find();
   }
   async function make() {

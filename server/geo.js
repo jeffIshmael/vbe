@@ -34,4 +34,19 @@ export function cityInText(text) {
   }
   if (!best) return []; const near = findCity(best.hit.name, best.next2); const byC = findCity(best.hit.name, best.next); return byC.length && byC[0].cc !== out(best.hit).cc ? byC : near.length ? near : [out(best.hit)];
 }
+/** The best known city around a point: close by, and bigger places win over villages. The game then starts on the exact point. */
+export function cityNear(lat, lon) {
+  if (!(Math.abs(lat) <= 80) || !(Math.abs(lon) <= 180)) return null; load(); let best = null, low = 1e9;
+  for (const c of list) { if (Math.abs(c.lat - lat) > .8) continue; let d = Math.abs(c.lon - lon); if (d > 180) d = 360 - d; const km = Math.hypot(c.lat - lat, d * Math.cos(lat * Math.PI / 180)) * 111.32; if (km > 60) continue; const s = km - 5 * Math.log10(c.pop + 1); if (s < low) { low = s; best = c; } }
+  return best ? { ...out(best), lat, lon } : null;
+}
+/** Coordinates written in a prompt, such as "-1.2921, 36.8219" or "1.29° S, 36.82° E". */
+export function pointInText(text) {
+  const m = String(text).match(/(?<![\d.])([+-]?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?(?![\d.]|\p{L})/iu); if (!m) return null; const [, a, ns, b, ew] = m;
+  if (!(ns && ew) && !(/\.\d{2}/.test(a) && /\.\d{2}/.test(b))) return null; // plain numbers such as "3, 20" are not a place
+  const lat = ns ? Math.abs(a) * (/s/i.test(ns) ? -1 : 1) : +a, lon = ew ? Math.abs(b) * (/w/i.test(ew) ? -1 : 1) : +b; return Math.abs(lat) <= 80 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+const MAJOR = "Nairobi|KE,London|GB,New York City|US,Tokyo|JP,Lagos|NG,Paris|FR,Mumbai|IN,São Paulo|BR,Cairo|EG,Sydney|AU,Los Angeles|US,Mexico City|MX,Johannesburg|ZA,Istanbul|TR,Dubai|AE,Singapore|SG,Seoul|KR,Shanghai|CN,Beijing|CN,Bangkok|TH,Jakarta|ID,Delhi|IN,Moscow|RU,Berlin|DE,Madrid|ES,Rome|IT,Toronto|CA,Chicago|US,Buenos Aires|AR,Bogotá|CO,Lima|PE,Rio de Janeiro|BR,Cape Town|ZA,Accra|GH,Addis Ababa|ET,Kinshasa|CD,Casablanca|MA,Kampala|UG,Dar es Salaam|TZ,Riyadh|SA,Karachi|PK,Dhaka|BD,Manila|PH,Auckland|NZ,Melbourne|AU,San Francisco|US,Miami|US,Vancouver|CA,Stockholm|SE,Santiago|CL,Honolulu|US,Reykjavík|IS,Dakar|SN,Tashkent|UZ,Almaty|KZ,Perth|AU".split(",");
+/** Well-known cities for the globe. */
+export const majorCities = () => MAJOR.map(x => { const [n, cc] = x.split("|"); return findCity(n, cc)[0]; }).filter(Boolean);
 export { fold };

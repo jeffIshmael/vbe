@@ -1,15 +1,18 @@
-import * as ai from "./ai.js"; import * as demo from "./demo.js"; import { buildSpec, cleanCity, cleanPlaces } from "./build-spec.js"; import { cityInText, searchCities } from "./geo.js"; import { TYPES, validateSpec } from "../shared/spec.js";
+import * as ai from "./ai.js"; import * as demo from "./demo.js"; import { buildSpec, cleanCity, cleanPlaces } from "./build-spec.js"; import { cityInText, cityNear, majorCities, pointInText, searchCities } from "./geo.js"; import { TYPES, validateSpec } from "../shared/spec.js";
 import { guess, measure, most } from "./meter.js"; import { STARTERS } from "./starters.js"; import { allow, dbOn, sql } from "./db.js"; import { admin, body, guard, ip, must, newId, stop, who } from "./web.js";
 
 const STARTER = new Set(STARTERS.map(s => s.id));
 const promptOf = b => { const p = String(b?.prompt ?? "").trim(); if (p.length < 3) stop("Describe the game you want first."); if (p.length > 600) stop("Keep the prompt under 600 characters."); return p; };
 const broke = u => { if (u.credits < most()) stop(`You need at least ${most()} credits to start. What your game does not use comes straight back.`, 402, { need: "credits" }); };
-export const cities = guard(async r => ({ cities: searchCities(new URL(r.url).searchParams.get("q") ?? "") }));
+export const cities = guard(async r => {
+  const q = new URL(r.url).searchParams, at = q.has("near") ? q.get("near").split(",").map(Number) : null; if (q.has("major")) return { cities: majorCities() };
+  const p = at ? { lat: at[0], lon: at[1] } : pointInText(q.get("q") ?? ""); if (p || at) { const c = cityNear(p.lat, p.lon); return { cities: c ? [c] : [] }; } return { cities: searchCities(q.get("q") ?? "") };
+});
 
 /** Step one: what does this player want? Free, but only for people who could go on to make the game. */
 export const brief = guard(async r => {
   const b = await body(r), u = await must(r), prompt = promptOf(b); broke(u); if (!await allow("brief:" + u.id, 40, 60)) stop("That is a lot of prompts in an hour. Take a short break and try again.", 429);
-  const a = ai.aiOn() ? await ai.brief(prompt) : demo.brief(prompt); if (!a.cities.length) a.cities = cityInText(prompt); a.cities = a.cities.slice(0, 5); const cost = ai.aiOn() ? a.cost ?? 0 : guess(prompt, a); delete a.cost; const [n] = await sql("update users set unbilled = unbilled + $2 where id = $1 returning unbilled", [u.id, cost]); return { ...a, used: measure(Number(n.unbilled)) };
+  const a = ai.aiOn() ? await ai.brief(prompt) : demo.brief(prompt); if (!a.cities.length) a.cities = cityInText(prompt); const at = pointInText(prompt), exact = at && cityNear(at.lat, at.lon); a.cities = [...(exact ? [exact] : []), ...a.cities].slice(0, 5); const cost = ai.aiOn() ? a.cost ?? 0 : guess(prompt, a); delete a.cost; const [n] = await sql("update users set unbilled = unbilled + $2 where id = $1 returning unbilled", [u.id, cost]); return { ...a, used: measure(Number(n.unbilled)) };
 });
 const REFUND = `with g as (update games set status = 'failed' where id = $1 and status in ('designing', 'testing') and user_id is not null returning id, user_id, credits), l as (insert into ledger (ref, user_id, delta, reason) select 'back:' || id, user_id, credits, $2 from g on conflict do nothing returning user_id, delta) update users set credits = credits + l.delta from l where users.id = l.user_id returning users.credits`;
 /** Step two: set credits aside, design the game, then keep only what the work measured. All of it goes back if anything fails. */
