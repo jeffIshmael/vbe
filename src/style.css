@@ -38,3 +38,6 @@ main #goal2{font-weight:700}main #proof{font-size:15px;color:#e2cfc9}
 [data-mode=test] #credit{left:calc(clamp(20px,6vw,88px) + var(--l));translate:0;bottom:calc(20px + var(--b));right:20px;white-space:normal}
 .like[aria-pressed=true]{background:#ff5a4e;color:#1c0f1f}#out a{color:var(--cab);font-weight:700}main #by{font-size:15px;color:#e2cfc9;margin-top:-6px}#by:empty{display:none}
 #test #spent{display:block;color:#e2cfc9}#spent:empty{display:none}
+/* Godot draws its own controls and messages */
+.godot #hud{display:none!important}.godot[data-mode=play] #credit{display:none}#view:focus-visible{outline:0}@media(max-width:699px){.godot[data-mode=play] #mute{top:calc(212px + var(--t))}}@media(max-width:699px) and (orientation:landscape){.godot[data-mode=play] #mute{top:calc(120px + var(--t))}}
+#made{display:block;margin-top:14px;font-size:14px;color:#f0e2d8}

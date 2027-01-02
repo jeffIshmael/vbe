@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { World } from "./world";
-import { ATTRIBUTION, makeCity } from "./city";
+import { makeCity } from "./city";
 import { lookFor } from "./look";
-import { validateSpec, type GameSpec } from "../shared/spec.js";
-import { pack, unpack } from "./link";
+import type { GameSpec } from "../shared/spec.js";
+import { pack } from "./link";
+import { ask, fail, goalText, openGame, plural, siteButtons } from "./open";
 import { mmss, testDrive, TRIES } from "./test-drive";
-import { api as ask, ApiError, type Card } from "./api";
 import { weatherFx } from "./weather";
 import { Traffic } from "./traffic";
 import { Bot, Game } from "./game";
@@ -16,16 +16,10 @@ import { Sound } from "./audio";
 import { angDiff, yawOf } from "./car";
 
 const q = new URLSearchParams(location.search), STEP = 1 / 120;
-const fail = (m: string) => { document.body.dataset.mode = "start"; $("load").hidden = $("ready").hidden = true; $("error").hidden = $("out").hidden = false; $("error").textContent = m; };
 
-async function boot() {
-  const lost = "We could not read this game. Check that you copied the whole link."; let spec: GameSpec, entry: (Card & { mine: boolean }) | null = null; const gid = location.pathname.match(/^\/g\/(\w+)$/)?.[1] ?? q.get("g");
-  if (gid) { const r = await ask<{ game: Card & { mine: boolean }; spec: GameSpec }>("games?id=" + encodeURIComponent(gid)); spec = r.spec; entry = r.game; } else
-  if (location.hash.length > 1) spec = await unpack(location.hash.slice(1)).catch(() => { throw new Error(lost); }) as GameSpec;
-  else { const id = (q.get("game") ?? "night-taxi-tokyo").replace(/[^a-z0-9-]/g, ""), r = await fetch(`${import.meta.env.BASE_URL}specs/${id}.json`); if (!r.ok || !/json/.test(r.headers.get("content-type") ?? "")) throw new Error("We could not find this game. Check the link, then reload."); spec = await r.json(); }
-  const bad = validateSpec(spec); if (bad.length) { console.error(bad); throw new Error(lost); } const city = makeCity(spec.city), look = lookFor(spec.time, spec.weather);
-  $("title").textContent = document.title = spec.title; $("tag").textContent = spec.tagline; $("credit").textContent = `Map data: ${ATTRIBUTION}`; $("loading").textContent = `Loading ${spec.city.name}`;
-  { const c = new THREE.Color(spec.accent), h = { h: 0, s: 0, l: 0 }; c.getHSL(h, THREE.SRGBColorSpace); c.setHSL(h.h, h.s, Math.max(.6, h.l), THREE.SRGBColorSpace); document.documentElement.style.setProperty("--cab", "#" + c.getHexString()); }
+export async function boot() {
+  const { spec, entry, gid } = await openGame();
+  const city = makeCity(spec.city), look = lookFor(spec.time, spec.weather);
 
   let renderer: THREE.WebGLRenderer; try { renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>("view"), antialias: devicePixelRatio < 2, powerPreference: "high-performance" }); } catch { throw new Error("This game needs WebGL 2, which this browser does not have switched on."); }
   const controls = new Controls(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .4, 2600), hud = new Hud(), sound = new Sound();
@@ -62,7 +56,7 @@ async function boot() {
     if (testing) game.sounds.length = 0; else if (playing) { hud.update(game, dt, camYaw); let cop = 1e9; for (const p of game.police) cop = Math.min(cop, Math.hypot(p.car.x - c.x, p.car.z - c.z)); sound.tick(c.speed, model === "bicycle" ? -1 : throttle, c.slip, cop, clock); if (!over && (game.phase === "won" || game.phase === "lost")) finish(); }
     renderer.render(scene, cam);
   };
-  const m = spec.mission, plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : w.endsWith("sh") ? "es" : "s"}`;
+  const m = spec.mission;
   const finish = () => { over = true; sound.quiet(); const won = game.phase === "won", left = plural(Math.ceil(game.left), "second"); setTimeout(() => {
     playing = false; document.body.dataset.mode = "end"; $("result").textContent = won ? { taxi: "Shift complete", delivery: "All delivered", race: "You won", escape: "You got away" }[m.type] : { time: "Time's up", caught: "Caught", beaten: "Beaten to it" }[game.loss];
     $("sum").textContent = won ? spec.winText : spec.loseText; const how = game.pays ? `${game.cash(game.money)} of ${game.cash(m.target!)}` : m.type === "race" ? `${game.done} of ${game.total} checkpoints` : `${game.done} of ${game.total} hideouts`;
@@ -70,9 +64,7 @@ async function boot() {
   const play = () => { if (gid && !auto) ask("games", { do: "play", id: gid }).catch(() => {}); sound.start(); if (game.time > 0) reset(); playing = true; document.body.dataset.mode = "play"; (document.activeElement as HTMLElement)?.blur(); };
   $("go").onclick = play; $("again").onclick = () => { reset(); play(); }; $("mute").onclick = () => { sound.mute(!sound.muted); $("mute").setAttribute("aria-pressed", String(sound.muted)); $("mute").textContent = sound.muted ? "Sound off" : "Sound on"; $("mute").blur(); };
 
-  for (const b of document.querySelectorAll<HTMLButtonElement>(".copy")) b.onclick = async () => { const url = location.href.replace(/[?&](bot|stats|seed|ratio)[^&#]*/g, ""); try { if (controls.touch && navigator.share) await navigator.share({ title: spec.title, text: spec.tagline, url }); else { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; setTimeout(() => b.textContent = "Copy link", 2000); } } catch (e) { if ((e as Error).name !== "AbortError") prompt("Copy this link:", url); } };
-
-  if (entry) { const g = entry; $("by").textContent = g.starter ? "A vbegame starter" : g.mine ? `Made by you with ${g.used ?? 0} credits` : `Made by ${g.by}`; for (const b of document.querySelectorAll<HTMLButtonElement>(".like")) { b.hidden = false; const draw = () => document.querySelectorAll(".like").forEach(x => { x.textContent = `${g.liked ? "Liked" : "Like"}${g.likes ? " · " + g.likes : ""}`; x.setAttribute("aria-pressed", String(g.liked)); }); draw(); b.onclick = async () => { try { const r = await ask<{ likes: number; liked: boolean }>("games", { do: "like", id: g.id, on: !g.liked }); Object.assign(g, r); draw(); } catch (e) { if (e instanceof ApiError && e.status === 401) location.href = "/signin?next=" + encodeURIComponent(location.pathname); else b.textContent = "Try again"; } }; } }
+  siteButtons(spec, entry, () => controls.touch);
 
   // Watch the frame rate and trade sharpness, then view distance, to keep it smooth.
   let slow = 0, fps = 60, frames = 0, sumT = 0, last = performance.now(); const showFps = q.has("stats"); $("fps").hidden = !showFps;
@@ -96,8 +88,7 @@ async function boot() {
     }
     testing = playing = false; if (!r.ok) { const sorry = "Our test driver could not win this game in three tries, so we stopped here."; if (gid) { await ask("games", { do: "failed", id: gid }); throw new Error(sorry + " Your credits are back. Try a different prompt."); } throw new Error(sorry + " Try a different prompt."); } Object.assign(spec, r.spec); Object.assign(m, r.spec.mission); spec.mission = m; if (gid) { $("tried").textContent = "Saving your game"; await ask("games", { do: "ready", id: gid, spec, cover: shot.split(",")[1] }); if (entry) entry.status = "ready"; } else history.replaceState(null, "", "#" + await pack(spec)); $("proof").textContent = r.log.join(" "); $("proof").hidden = false;
   }
-  $("goal2").textContent = ({ taxi: () => `Earn ${m.currency}${m.target!.toLocaleString("en")} before the clock runs out`, delivery: () => `Earn ${m.currency}${m.target!.toLocaleString("en")} delivering ${m.cargo}`, race: () => m.rivals ? `Beat ${plural(m.rivals, "rival")} through ${m.places.length} checkpoints` : `Pass ${m.places.length} checkpoints in time`, escape: () => `Reach ${m.places.length} hideouts without being caught` })[m.type]() + `. Time: ${mmss(m.timeLimitSec)}.`; $("go").textContent = { taxi: "Start the meter", delivery: "Start delivering", race: "Start the race", escape: "Start the getaway" }[m.type];
+  goalText(spec);
   reset(); $("load").hidden = true; $("ready").hidden = false; document.body.dataset.mode = "start"; const api = { game: () => game, spec, shot: () => shot,  world, traffic, renderer, play, reset, step, view, cam, fps: () => fps, manual: false }; (window as unknown as { vbegame: typeof api }).vbegame = api;
   renderer.setAnimationLoop(now => { if (api.manual) return; const dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt; let th = 0; if (playing) while (acc >= STEP) { th = step(STEP).throttle; acc -= STEP; } else acc = 0; view(dt, th); tune(dt); }); if (auto) play();
 }
-boot().catch(e => { console.error(e); fail(e instanceof Error ? e.message : "Something went wrong. Reload to try again."); });

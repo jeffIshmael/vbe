@@ -37,7 +37,7 @@ function shape(kind: "sedan" | "van" | "kei" | "taxi" | "sports"): CarParts {
 export const SHAPES = { sedan: shape("sedan"), van: shape("van"), kei: shape("kei"), taxi: shape("taxi"), sports: shape("sports") };
 export const bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x55606f, emissive: 0x10131c });
 export const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-const wheelGeo = mergeGeometries([paint(new THREE.CylinderGeometry(.33, .33, .22, 14).rotateZ(Math.PI / 2), 0x0d0e12), paint(new THREE.CylinderGeometry(.2, .2, .235, 7).rotateZ(Math.PI / 2), 0xaab0ba)])!;
+export const wheelGeo = mergeGeometries([paint(new THREE.CylinderGeometry(.33, .33, .22, 14).rotateZ(Math.PI / 2), 0x0d0e12), paint(new THREE.CylinderGeometry(.2, .2, .235, 7).rotateZ(Math.PI / 2), 0xaab0ba)])!;
 
 export class CarModel extends THREE.Group {
   body = new THREE.Group(); wheels: THREE.Group[] = []; beacon: THREE.Mesh[] = [];
@@ -91,4 +91,9 @@ export function shadow() { const m = new THREE.Mesh(shGeo, shMat); m.position.y 
 export function headlights() {
   const g = new THREE.PlaneGeometry(17, 34).rotateX(-Math.PI / 2).translate(0, .03, -19), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec2 u; void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u; void main(){float y=u.y,x=(u.x-.5)*2.,w=.12+y*.75;float a=exp(-pow((x-.05)/w,2.)*2.2)*smoothstep(0.,.05,y)*pow(1.-y,1.5);gl_FragColor=vec4(vec3(1.,.93,.78)*a*.5,1.);}` }));
   m.renderOrder = 0; m.frustumCulled = false; return m;
+}
+/** The parts of a bike and its rider, for the Godot game. The delivery box is always there; the game hides it when it is not needed. */
+export function bikeParts(motor: boolean) {
+  const b = new BikeModel(motor, 0xffffff, false), [tint, fixed, front] = b.body.children, geo = (o: THREE.Object3D) => (o as THREE.Mesh).geometry, seat = motor ? .82 : .96;
+  return { body: geo(tint), fixed: geo(fixed), front: geo(front.children[0]), wheel: geo(b.body.children[3].children[0]), box: BOX(.5, .46, .44, 0, seat + (motor ? .4 : .42), .6, WHITE), thigh: paint(new THREE.CylinderGeometry(.075, .06, 1, 8), 0x3f4d7a), shin: paint(new THREE.CylinderGeometry(.05, .065, 1, 8), 0x20242f) };
 }

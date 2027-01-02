@@ -43,7 +43,11 @@ Everyone starts with 0. Credits are measured during generation: `server/meter.js
 | `index.html`, `src/app.ts`, `src/app.css` | Front page, sign-in, New game, My games, Explore and Credits |
 | `src/maker.ts` | From the prompt box to a finished design |
 | `src/shelf.ts` | Game boxes, likes and lists |
-| `play.html`, `src/main.ts` | Play page |
+| `src/globe.ts` | The globe and street map for choosing the place |
+| `play.html`, `src/play.ts`, `src/open.ts` | Play page: finds the game and picks the engine |
+| `src/main.ts` | The first engine (Three.js) |
+| `godot/`, `src/godot.ts` | The Godot base game, and the page's side of it |
+| `src/piece.ts` | Packs one square of a city for Godot |
 | `src/overture.ts`, `src/live.ts`, `src/tile.ts`, `src/world.ts` | Load city streets and buildings around the car |
 | `src/game.ts` | Rules for taxi, delivery, race and getaway games, and the test driver |
 | `api/`, `server/` | Server side: `auth.js` accounts, `credits.js` payments, `games.js` making, saving and liking, `db.js` tables, `starters.js` the first games |
@@ -52,6 +56,17 @@ Everyone starts with 0. Credits are measured during generation: `server/meter.js
 | `tools/cities.mjs` | Rebuilds the city list |
 
 `/play?game=night-taxi-tokyo` opens a spec from `public/specs/`. Add `&stats` to see the frame rate, or `&bot` to let the test driver drive.
+
+## The Godot base game
+
+Add `?engine=godot` to a delivery or taxi game to play it in Godot, such as `/g/nairobi-pedal?engine=godot`. Races, getaways and games with police still use the first engine, which stays the default until the Godot games match it on phones.
+
+The page sends the game its settings and its city in squares (`src/godot.ts` talks to `godot/scripts/source.gd`), so one export plays every city and every design. The exported files are in `public/godot/`, so you only need Godot to change the base game:
+
+1. Install [Godot 4.7.2](https://godotengine.org/download) and its web export templates, then open the `godot/` folder.
+2. Run `GODOT=/path/to/godot npm run build:godot`. It refreshes `public/godot/base.pck`.
+
+`node tools/cut-city.mjs spec.json folder` saves a city as files, and `godot --headless --path godot -- --spec=spec.json --pieces=folder --test` has the test driver play it without a screen. `tools/models.mjs` and `tools/sounds.py` make the vehicles and sounds.
 
 ## Not built yet
 

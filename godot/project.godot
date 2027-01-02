@@ -1,0 +1,40 @@
+; The vbegame base game. Every generated game starts from this project.
+config_version=5
+
+[application]
+config/name="vbegame"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.1098, 0.0588, 0.1216, 1)
+boot_splash/show_image=false
+run/low_processor_mode=false
+
+[audio]
+general/default_playback_type.web=1
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="disabled"
+window/handheld/orientation=6
+
+[input_devices]
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.1098, 0.0588, 0.1216, 1)
+
+[shader_globals]
+fog_color={
+"type": "color",
+"value": Color(0.77, 0.86, 0.94, 1)
+}
+fog_far={
+"type": "float",
+"value": 2000.0
+}

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 const local = () => {
   const use = server => {
     server.middlewares.use(async (req, res, next) => {
-      const url = new URL(req.url, "http://localhost"); if (url.pathname === "/play" || /^\/g\/\w+$/.test(url.pathname)) { req.url = "/play.html" + url.search; return next(); } if (/^\/(home|games|explore|credits|signin)$/.test(url.pathname)) { req.url = "/index.html" + url.search; return next(); }
+      const url = new URL(req.url, "http://localhost"); if (url.pathname === "/play" || /^\/g\/[\w-]+$/.test(url.pathname)) { req.url = "/play.html" + url.search; return next(); } if (/^\/(home|games|explore|credits|signin)$/.test(url.pathname)) { req.url = "/index.html" + url.search; return next(); }
       const name = url.pathname.match(/^\/api\/([a-z]+)$/)?.[1]; if (!name) return next();
       const mod = await import(pathToFileURL(`${process.cwd()}/api/${name}.js`).href).catch(e => { if (e.code !== "ERR_MODULE_NOT_FOUND") console.error(e); }), f = mod?.[req.method]; if (!f) { res.statusCode = mod ? 405 : 404; return res.end(); }
       const chunks = []; for await (const c of req) chunks.push(c); const out = await f(new Request(url, { method: req.method, headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, String(v)])), body: chunks.length ? Buffer.concat(chunks) : undefined }));
