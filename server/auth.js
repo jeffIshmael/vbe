@@ -19,7 +19,7 @@ async function mail(to, code) {
   if (!r.ok) { console.error("email failed:", r.status, (await r.text()).slice(0, 300)); stop("We could not send that email. Check the address and try again.", 502); }
 }
 
-export const me = guard(async r => { const u = await who(r); return { user: u && { ...u, admin: admin(u) || !live() }, site: { ai: aiOn(), google: googleOn(), email: emailOn(), ...buying() } }; });
+export const me = guard(async r => { const u = await who(r); return { user: u && { ...u, admin: admin(u) || !live() }, site: { ai: aiOn(), google: googleOn(), email: emailOn(), ...buying(u) } }; });
 
 /** Email sign-in: ask for a code, then hand it back. Also signing out and changing your name. */
 export const auth = guard(async r => {

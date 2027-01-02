@@ -20,10 +20,19 @@ Import the repository in Vercel and deploy. The front page and the starter games
 | Accounts and saved games | A Neon Postgres database from Vercel's Storage tab (sets `DATABASE_URL`). Tables are made on first use |
 | Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Redirect address: `https://YOUR-SITE/api/google` |
 | Email sign-in | `RESEND_API_KEY`, `EMAIL_FROM` |
-| Selling credits | `CREDIT_PRICE`, `CREDIT_CURRENCY`, `MIN_CREDITS`, the AI key below, and `PAYSTACK_SECRET_KEY`, or `STRIPE_SECRET_KEY` with `STRIPE_WEBHOOK_SECRET`. Webhook address: `https://YOUR-SITE/api/webhook` (for Stripe, send `checkout.session.completed` and `checkout.session.async_payment_succeeded`) |
+| Selling credits | `CREDIT_PRICE`, `CREDIT_CURRENCY`, `MIN_CREDITS`, the AI key below, and `STRIPE_SECRET_KEY` with `STRIPE_WEBHOOK_SECRET` (see "Stripe"), or `PAYSTACK_SECRET_KEY` with the webhook address `https://YOUR-SITE/api/webhook` |
 | The AI designer | `OPENROUTER_API_KEY`. Set a spending limit on the key |
 | The AI team that makes Godot games | The AI designer and accounts above, then `BUILDER_URL` and `BUILDER_KEY` (see "The AI team") |
 | Test credits for yourself | `ADMIN_EMAILS` with your own sign-in email |
+
+## Stripe
+
+1. Put your test key (`sk_test_...`) in `.env` as `STRIPE_SECRET_KEY`.
+2. Run `npm run stripe:setup -- https://YOUR-SITE`. It checks the key with Stripe, has Stripe report payments to `/api/webhook`, and writes `STRIPE_WEBHOOK_SECRET` into `.env`.
+3. Add both to Vercel with `CREDIT_PRICE`, `CREDIT_CURRENCY` and `ADMIN_EMAILS`, and redeploy.
+4. Sign in with an `ADMIN_EMAILS` address and buy credits with card 4242 4242 4242 4242, any future date and any CVC.
+
+With a test key, only those addresses can buy on the live site, since test cards cost nothing and the AI does. For real payments, repeat the steps with the live key after emptying `STRIPE_WEBHOOK_SECRET`. To add the webhook by hand instead, send `checkout.session.completed` and `checkout.session.async_payment_succeeded` to `https://YOUR-SITE/api/webhook`. Refunding a payment in Stripe does not take the credits back.
 
 ## Credits
 
